@@ -1,0 +1,37 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  font-family: 'Space Grotesk', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  line-height: 1.45;
+  font-weight: 400;
+  color: #1f2933;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(90rem 45rem at 10% -10%, #d8f6ef 0%, transparent 46%),
+    radial-gradient(75rem 38rem at 100% 0%, #fde7d2 0%, transparent 42%),
+    #f5efe4;
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Fraunces', 'Georgia', serif;
+}
+
+h2 {
+  margin-top: 0;
+  margin-bottom: 0.7rem;
+}
