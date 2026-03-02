@@ -16,10 +16,21 @@ export const DEFAULT_CATEGORIES = [
   'Other',
 ]
 
+export const DEFAULT_WORKSPACE_ID = 'ws-default'
+
 export const INITIAL_STATE: FinanceState = {
+  workspaces: [
+    { id: DEFAULT_WORKSPACE_ID, name: 'General', type: 'other' },
+    { id: 'ws-home', name: 'Home', type: 'home' },
+    { id: 'ws-business', name: 'Business', type: 'business' },
+    { id: 'ws-trip', name: 'Trip', type: 'trip' },
+  ],
+  activeWorkspaceId: DEFAULT_WORKSPACE_ID,
+  accounts: [],
   transactions: [
     {
       id: 'seed-1',
+      workspaceId: DEFAULT_WORKSPACE_ID,
       type: 'income',
       amount: 3200,
       category: 'Salary',
@@ -28,6 +39,7 @@ export const INITIAL_STATE: FinanceState = {
     },
     {
       id: 'seed-2',
+      workspaceId: DEFAULT_WORKSPACE_ID,
       type: 'expense',
       amount: 85,
       category: 'Food',
