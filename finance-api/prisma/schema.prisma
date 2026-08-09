@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String             @id @default(cuid())
+  email          String             @unique
+  passwordHash   String
+  whatsappNumber String?            @unique
+  whatsappVerified Boolean          @default(false)
+  whatsappOtp    String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  refreshTokens  RefreshToken[]
+  transactions   Transaction[]
+  recurring      RecurringTemplate[]
+  budgets        Budget[]
+  merchantRules  MerchantRule[]
+  financeState   UserFinanceState?
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  replacedBy String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Transaction {
+  id                  String   @id @default(cuid())
+  userId              String
+  workspaceId         String
+  type                String
+  amountMinor         Int
+  currencyCode        String   @default("INR")
+  category            String
+  date                String
+  note                String
+  recurringTemplateId String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, workspaceId])
+}
+
+model RecurringTemplate {
+  id                String   @id @default(cuid())
+  userId            String
+  workspaceId       String
+  type              String
+  amountMinor       Int
+  currencyCode      String   @default("INR")
+  category          String
+  note              String
+  cadence           String
+  interval          Int
+  dayOfMonth        Int?
+  weekday           Int?
+  nthWeekdayInMonth Int?
+  startDate         String
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, workspaceId])
+}
+
+model Budget {
+  id           String   @id @default(cuid())
+  userId       String
+  workspaceId  String
+  month        String
+  category     String
+  limitMinor   Int
+  currencyCode String   @default("INR")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, month])
+}
+
+model MerchantRule {
+  id         String   @id @default(cuid())
+  userId     String
+  workspaceId String
+  merchantKey String
+  category   String
+  hits       Int      @default(1)
+  updatedAt  DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId, merchantKey])
+  @@index([userId, workspaceId])
+}
+
+model UserFinanceState {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  state     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

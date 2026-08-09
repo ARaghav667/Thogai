@@ -8,13 +8,14 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run --exclude **/e2e/**"
   },
   "dependencies": {
     "papaparse": "^5.5.3",
     "pdfjs-dist": "^5.5.207",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-is": "^19.0.0",
     "recharts": "^3.7.0",
     "xlsx": "^0.18.5"
   },
@@ -32,6 +33,8 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^7.3.1",
-    "vitest": "^4.0.18"
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "^4.0.18",
+    "@playwright/test": "^1.49.1"
   }
 }

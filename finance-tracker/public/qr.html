@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WhatsApp Bot Pairing</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            background: #1e293b;
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            border: 1px solid #334155;
+            max-width: 400px;
+        }
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            color: #10b981;
+        }
+        p {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+        #qr-container {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            min-height: 200px;
+            min-width: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #qr-image {
+            display: none;
+            width: 200px;
+            height: 200px;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #10b981;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .status {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        .status.loading { color: #f59e0b; }
+        .status.ready { color: #10b981; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Pair WhatsApp Bot</h1>
+        <p>Scan the QR code with WhatsApp on your phone to link the Thogai AI finance bot.</p>
+        <div id="qr-container">
+            <div id="spinner" class="spinner"></div>
+            <img id="qr-image" src="" alt="WhatsApp QR Code" />
+        </div>
+        <div id="status" class="status loading">Waiting for QR code...</div>
+    </div>
+
+    <script>
+        const qrImage = document.getElementById('qr-image');
+        const spinner = document.getElementById('spinner');
+        const statusDiv = document.getElementById('status');
+        let currentQR = '';
+
+        async function checkQR() {
+            try {
+                const response = await fetch('/qr.txt?t=' + Date.now());
+                if (!response.ok) {
+                    throw new Error('Not found');
+                }
+                const text = (await response.text()).trim();
+                
+                if (text === 'ready') {
+                    spinner.style.display = 'none';
+                    qrImage.style.display = 'none';
+                    statusDiv.textContent = '✅ WhatsApp Bot is Ready & Connected!';
+                    statusDiv.className = 'status ready';
+                } else if (text && text !== currentQR) {
+                    currentQR = text;
+                    // Use standard qrserver API to render the QR code safely
+                    qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(text)}`;
+                    qrImage.onload = () => {
+                        spinner.style.display = 'none';
+                        qrImage.style.display = 'block';
+                    };
+                    statusDiv.textContent = 'QR Code loaded. Scan now!';
+                    statusDiv.className = 'status';
+                }
+            } catch (e) {
+                // Keep waiting
+            }
+        }
+
+        // Poll every 2 seconds
+        setInterval(checkQR, 2000);
+        checkQR();
+    </script>
+</body>
+</html>

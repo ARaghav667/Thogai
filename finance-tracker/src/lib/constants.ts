@@ -19,6 +19,7 @@ export const DEFAULT_CATEGORIES = [
 export const DEFAULT_WORKSPACE_ID = 'ws-default'
 
 export const INITIAL_STATE: FinanceState = {
+  version: 1,
   workspaces: [
     { id: DEFAULT_WORKSPACE_ID, name: 'General', type: 'other' },
     { id: 'ws-home', name: 'Home', type: 'home' },
@@ -32,7 +33,7 @@ export const INITIAL_STATE: FinanceState = {
       id: 'seed-1',
       workspaceId: DEFAULT_WORKSPACE_ID,
       type: 'income',
-      amount: 3200,
+      amount: 5000000,
       category: 'Salary',
       date: new Date().toISOString().slice(0, 10),
       note: 'Monthly payroll',
@@ -41,14 +42,21 @@ export const INITIAL_STATE: FinanceState = {
       id: 'seed-2',
       workspaceId: DEFAULT_WORKSPACE_ID,
       type: 'expense',
-      amount: 85,
+      amount: 150000,
       category: 'Food',
       date: new Date().toISOString().slice(0, 10),
       note: 'Groceries',
     },
   ],
   budgets: [],
+  goals: [],
   categories: DEFAULT_CATEGORIES,
+  streakCurrent: 0,
+  streakLongest: 0,
+  lastLoggedDate: null,
+  graceUsedThisMonth: false,
+  nudgeEnabled: true,
+  nudgeTime: '20:00',
 }
 
 export const STORAGE_KEY = 'finance-tracker:v1'

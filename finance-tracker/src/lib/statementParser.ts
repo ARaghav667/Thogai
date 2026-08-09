@@ -8,8 +8,9 @@ pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.vers
 export interface ParsedTransaction {
     date: string
     amount: number
-    note: string
     type: 'income' | 'expense'
+    note: string
+    category?: string
 }
 
 export async function parseStatement(file: File): Promise<ParsedTransaction[]> {
@@ -24,6 +25,70 @@ export async function parseStatement(file: File): Promise<ParsedTransaction[]> {
     }
 
     throw new Error('Unsupported file format')
+}
+
+export function getCSVHeadersAndRows(file: File): Promise<{ headers: string[], rows: any[] }> {
+    return new Promise((resolve, reject) => {
+        Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => {
+                const headers = results.meta.fields || []
+                resolve({ headers, rows: results.data })
+            },
+            error: (err) => reject(err)
+        })
+    })
+}
+
+export async function getExcelHeadersAndRows(file: File): Promise<{ headers: string[], rows: any[] }> {
+    const data = await file.arrayBuffer()
+    const workbook = XLSX.read(data)
+    const firstSheetName = workbook.SheetNames[0]
+    const worksheet = workbook.Sheets[firstSheetName]
+    const json: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' })
+    if (json.length === 0) {
+        return { headers: [], rows: [] }
+    }
+    const headersSet = new Set<string>()
+    json.forEach(row => {
+        Object.keys(row).forEach(k => headersSet.add(k))
+    })
+    return { headers: Array.from(headersSet), rows: json }
+}
+
+export function autoDetectColumns(headers: string[]): { dateKey: string; amountKey: string; noteKey: string } | null {
+    const dateKey = headers.find(k => /date|dt|time/i.test(k))
+    const amountKey = headers.find(k => /amount|value|total|debit|credit|amt/i.test(k))
+    const noteKey = headers.find(k => /note|desc|memo|payee|particulars|narration|details/i.test(k)) || ''
+
+    if (dateKey && amountKey) {
+        return { dateKey, amountKey, noteKey }
+    }
+    return null
+}
+
+export function parseRowsWithMapping(rows: any[], mapping: { dateKey: string; amountKey: string; noteKey: string }): ParsedTransaction[] {
+    const transactions: ParsedTransaction[] = []
+    rows.forEach(row => {
+        const rawDate = row[mapping.dateKey]
+        const rawAmount = row[mapping.amountKey]
+        const rawNote = mapping.noteKey ? row[mapping.noteKey] : 'Imported'
+
+        const date = formatDate(rawDate)
+        const amountStr = String(rawAmount).replace(/[^\d\.-]/g, '')
+        const amount = parseFloat(amountStr)
+
+        if (!date || isNaN(amount)) return
+
+        transactions.push({
+            date,
+            amount: Math.abs(amount),
+            type: amount < 0 || String(rawAmount).toLowerCase().includes('dr') ? 'expense' : 'income',
+            note: String(rawNote)
+        })
+    })
+    return transactions
 }
 
 function parseCSV(file: File): Promise<ParsedTransaction[]> {
@@ -73,34 +138,22 @@ async function parsePDF(file: File): Promise<ParsedTransaction[]> {
 
     console.log('PDF Raw Text Extracted:', fullText)
 
-    // PDF parsing is very bank-specific. We'll use a general line-based heuristic.
     const lines = fullText.split('\n')
     const transactions: ParsedTransaction[] = []
 
     lines.forEach(line => {
         if (!line.trim()) return
 
-        // Heuristic: Find a date and then find an amount in the same line
-        // Dates: DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, etc.
         const dateMatch = line.match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{2,4})/)
-        // Amount: -1,234.56 or 1234 or -1234.5 etc.
-        // We look for a number that isn't the date.
         const amountMatch = line.match(/(-?[\d,]+(\.\d{1,2})?)/g)
 
         if (dateMatch) {
             const date = formatDate(dateMatch[0])
-            // Filter out the date itself from amount matches
             const potentialAmounts = amountMatch?.filter(a => a !== dateMatch[0] && /[\d]/.test(a)) || []
 
-            // Usually the transaction amount is the last or second to last number in a line that isn't the date
-            // (Avoiding balance column if possible)
             if (potentialAmounts.length > 0) {
-                // Heuristic: Take the largest absolute value if multiple found, or just the one that looks most like a txn
-                // For now, let's take the first one that isn't just a 1-2 digit number (likely day/month)
                 let rawAmount = potentialAmounts[0]
                 if (potentialAmounts.length > 1) {
-                    // If there are multiple, usually the first is debit/credit and last is balance.
-                    // We'll try to find one with a decimal point.
                     const withDecimal = potentialAmounts.find(a => a.includes('.'))
                     if (withDecimal) rawAmount = withDecimal
                 }
@@ -121,6 +174,9 @@ async function parsePDF(file: File): Promise<ParsedTransaction[]> {
     })
 
     console.log('Parsed Transactions from PDF:', transactions)
+    if (transactions.length === 0) {
+        throw new Error('Could not identify any valid transactions in the PDF. Please check the PDF format.')
+    }
     return transactions
 }
 
@@ -128,13 +184,11 @@ function interpretRow(row: any): ParsedTransaction | null {
     console.log('Interpreting Row:', row)
     const keys = Object.keys(row)
 
-    // Better column mapping
     const dateKey = keys.find(k => /date|dt|time/i.test(k))
     const amountKey = keys.find(k => /amount|value|total|debit|credit|amt/i.test(k))
     const noteKey = keys.find(k => /note|desc|memo|payee|particulars|narration|details/i.test(k))
 
     if (!dateKey || !amountKey) {
-        // Fallback: search for something that looks like a date and an amount in the row values
         const values = Object.values(row).map(String)
         const d = values.find(v => formatDate(v))
         const a = values.find(v => {
@@ -175,7 +229,6 @@ function interpretRow(row: any): ParsedTransaction | null {
 function formatDate(val: any): string {
     if (!val) return ''
 
-    // Handle excel serial dates
     if (typeof val === 'number') {
         const d = new Date((val - 25569) * 86400 * 1000)
         return d.toISOString().slice(0, 10)
@@ -183,13 +236,11 @@ function formatDate(val: any): string {
 
     const s = String(val).trim()
 
-    // Try native parse
     const d = new Date(s)
     if (!isNaN(d.getTime()) && s.includes('-')) {
         return d.toISOString().slice(0, 10)
     }
 
-    // Heuristic for DD/MM/YYYY or DD-MM-YYYY
     const dmMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/)
     if (dmMatch) {
         let [, day, month, year] = dmMatch
@@ -197,7 +248,6 @@ function formatDate(val: any): string {
         return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
     }
 
-    // YYYY/MM/DD
     const ymMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/)
     if (ymMatch) {
         const [, year, month, day] = ymMatch

@@ -1,11 +1,12 @@
 import type { Budget, Transaction, TransactionFilters } from '../types'
 
-export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
+export function formatCurrency(valuePaise: number): string {
+  const valueRupees = valuePaise / 100
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 2,
-  }).format(value)
+  }).format(valueRupees)
 }
 
 export function getCurrentMonth(value = new Date()): string {
@@ -177,3 +178,93 @@ export function getBudgetProgress(
       }
     })
 }
+
+export function calculateStreak(
+  transactions: { date: string }[],
+  previousStreakLongest = 0,
+  previousGraceUsed = false,
+  todayStr = new Date().toISOString().slice(0, 10)
+): { streakCurrent: number; streakLongest: number; graceUsedThisMonth: boolean; lastLoggedDate: string | null } {
+  if (transactions.length === 0) {
+    return { streakCurrent: 0, streakLongest: previousStreakLongest, graceUsedThisMonth: previousGraceUsed, lastLoggedDate: null }
+  }
+
+  const uniqueDates = Array.from(new Set(transactions.map(t => t.date.slice(0, 10))))
+    .sort((a, b) => b.localeCompare(a))
+
+  if (uniqueDates.length === 0) {
+    return { streakCurrent: 0, streakLongest: previousStreakLongest, graceUsedThisMonth: previousGraceUsed, lastLoggedDate: null }
+  }
+
+  const latestLoggedDate = uniqueDates[0]
+  let current = 0
+  let graceUsed = previousGraceUsed
+
+  const today = new Date(todayStr)
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const yesterdayStr = yesterday.toISOString().slice(0, 10)
+
+  const hasToday = uniqueDates.includes(todayStr)
+  const hasYesterday = uniqueDates.includes(yesterdayStr)
+
+  if (!hasToday && !hasYesterday) {
+    let tempCheck = new Date(today)
+    let missedCount = 0
+
+    for (let i = 0; i < 30; i++) {
+      const dStr = tempCheck.toISOString().slice(0, 10)
+      if (uniqueDates.includes(dStr)) {
+        break
+      } else {
+        missedCount++
+      }
+      tempCheck.setDate(tempCheck.getDate() - 1)
+    }
+
+    if (missedCount === 1 && !graceUsed && uniqueDates.some(d => d < todayStr)) {
+      graceUsed = true
+      current = 1
+      let countCheck = new Date(today)
+      countCheck.setDate(countCheck.getDate() - 2)
+      while (true) {
+        const checkStr = countCheck.toISOString().slice(0, 10)
+        if (uniqueDates.includes(checkStr)) {
+          current++
+          countCheck.setDate(countCheck.getDate() - 1)
+        } else {
+          break
+        }
+      }
+    } else {
+      current = 0
+    }
+  } else {
+    let countCheck = hasToday ? new Date(today) : new Date(yesterday)
+    let missedGraceAllowed = !graceUsed
+
+    while (true) {
+      const checkStr = countCheck.toISOString().slice(0, 10)
+      if (uniqueDates.includes(checkStr)) {
+        current++
+        countCheck.setDate(countCheck.getDate() - 1)
+      } else if (missedGraceAllowed && uniqueDates.some(d => d < checkStr)) {
+        missedGraceAllowed = false
+        graceUsed = true
+        countCheck.setDate(countCheck.getDate() - 1)
+      } else {
+        break
+      }
+    }
+  }
+
+  const longest = Math.max(current, previousStreakLongest)
+
+  return {
+    streakCurrent: current,
+    streakLongest: longest,
+    graceUsedThisMonth: graceUsed,
+    lastLoggedDate: latestLoggedDate
+  }
+}
+

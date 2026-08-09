@@ -27,6 +27,8 @@ export interface Transaction {
   category: string
   date: string
   note: string
+  whatsappId?: string
+  source?: string
 }
 
 export interface Budget {
@@ -37,13 +39,30 @@ export interface Budget {
   limit: number
 }
 
+export interface Goal {
+  id: string
+  workspaceId: string
+  name: string
+  targetAmount: number
+  savedAmount: number
+  emoji?: string
+}
+
 export interface FinanceState {
+  version?: number
   workspaces: Workspace[]
   activeWorkspaceId: string
   accounts: FinancialAccount[]
   transactions: Transaction[]
   budgets: Budget[]
+  goals: Goal[]
   categories: string[]
+  streakCurrent?: number
+  streakLongest?: number
+  lastLoggedDate?: string | null
+  graceUsedThisMonth?: boolean
+  nudgeEnabled?: boolean
+  nudgeTime?: string
 }
 
 export interface TransactionFilters {

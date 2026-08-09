@@ -1,9 +1,49 @@
 import type { Budget, Transaction, TransactionFilters } from '../types'
 
+export function toMinorUnits(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0
+  }
+
+  return Math.round(value * 100)
+}
+
+export function fromMinorUnits(minor: number): number {
+  if (!Number.isFinite(minor)) {
+    return 0
+  }
+
+  return minor / 100
+}
+
+export function normalizeMajorAmount(value: number): number {
+  return fromMinorUnits(toMinorUnits(value))
+}
+
+export function getTransactionAmountMinor(transaction: Transaction): number {
+  if (typeof transaction.amountMinor === 'number' && Number.isFinite(transaction.amountMinor)) {
+    return Math.round(transaction.amountMinor)
+  }
+
+  return toMinorUnits(transaction.amount)
+}
+
+export function getTransactionAmount(transaction: Transaction): number {
+  return fromMinorUnits(getTransactionAmountMinor(transaction))
+}
+
+export function getBudgetLimitMinor(budget: Budget): number {
+  if (typeof budget.limitMinor === 'number' && Number.isFinite(budget.limitMinor)) {
+    return Math.round(budget.limitMinor)
+  }
+
+  return toMinorUnits(budget.limit)
+}
+
 export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 2,
   }).format(value)
 }
@@ -14,7 +54,7 @@ export function getCurrentMonth(value = new Date()): string {
 
 export function toMonthLabel(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number)
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('en-IN', {
     month: 'short',
     year: 'numeric',
   }).format(new Date(year, month - 1, 1))
@@ -48,10 +88,12 @@ export function getTotals(transactions: Transaction[]): {
 } {
   const totals = transactions.reduce(
     (acc, transaction) => {
+      const amountMinor = getTransactionAmountMinor(transaction)
+
       if (transaction.type === 'income') {
-        acc.income += transaction.amount
+        acc.income += amountMinor
       } else {
-        acc.expense += transaction.amount
+        acc.expense += amountMinor
       }
 
       return acc
@@ -60,8 +102,9 @@ export function getTotals(transactions: Transaction[]): {
   )
 
   return {
-    ...totals,
-    net: totals.income - totals.expense,
+    income: fromMinorUnits(totals.income),
+    expense: fromMinorUnits(totals.expense),
+    net: fromMinorUnits(totals.income - totals.expense),
   }
 }
 
@@ -93,16 +136,16 @@ export function getMonthlySeries(transactions: Transaction[], numberOfMonths = 6
     }
 
     if (transaction.type === 'income') {
-      target.income += transaction.amount
+      target.income += getTransactionAmountMinor(transaction)
     } else {
-      target.expense += transaction.amount
+      target.expense += getTransactionAmountMinor(transaction)
     }
   }
 
   return months.map(({ label, income, expense }) => ({
     month: label,
-    income,
-    expense,
+    income: fromMinorUnits(income),
+    expense: fromMinorUnits(expense),
   }))
 }
 
@@ -121,11 +164,11 @@ export function getCategoryBreakdown(
       return
     }
 
-    bucket.set(transaction.category, (bucket.get(transaction.category) ?? 0) + transaction.amount)
+    bucket.set(transaction.category, (bucket.get(transaction.category) ?? 0) + getTransactionAmountMinor(transaction))
   })
 
   return Array.from(bucket.entries())
-    .map(([category, amount]) => ({ category, amount }))
+    .map(([category, amount]) => ({ category, amount: fromMinorUnits(amount) }))
     .sort((a, b) => b.amount - a.amount)
 }
 
@@ -155,25 +198,26 @@ export function getBudgetProgress(
 
     expensesByCategory.set(
       transaction.category,
-      (expensesByCategory.get(transaction.category) ?? 0) + transaction.amount,
+      (expensesByCategory.get(transaction.category) ?? 0) + getTransactionAmountMinor(transaction),
     )
   }
 
   return budgets
     .filter((budget) => budget.month === month)
     .map((budget) => {
-      const spent = expensesByCategory.get(budget.category) ?? 0
-      const remaining = budget.limit - spent
-      const percentUsed = budget.limit > 0 ? Math.round((spent / budget.limit) * 100) : 0
+      const spentMinor = expensesByCategory.get(budget.category) ?? 0
+      const limitMinor = getBudgetLimitMinor(budget)
+      const remainingMinor = limitMinor - spentMinor
+      const percentUsed = limitMinor > 0 ? Math.round((spentMinor / limitMinor) * 100) : 0
 
       return {
         id: budget.id,
         category: budget.category,
-        limit: budget.limit,
-        spent,
-        remaining,
+        limit: fromMinorUnits(limitMinor),
+        spent: fromMinorUnits(spentMinor),
+        remaining: fromMinorUnits(remainingMinor),
         percentUsed,
-        isOver: spent > budget.limit,
+        isOver: spentMinor > limitMinor,
       }
     })
 }

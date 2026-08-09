@@ -1,0 +1,16 @@
+[
+  {
+    "amount": 200,
+    "note": "petrol",
+    "category": "Transport",
+    "date": "2026-03-08",
+    "type": "expense"
+  },
+  {
+    "amount": 500,
+    "note": "Lunch at A2B",
+    "category": "Food",
+    "date": "2026-03-08",
+    "type": "expense"
+  }
+]
